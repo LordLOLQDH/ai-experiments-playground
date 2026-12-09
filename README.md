@@ -10,15 +10,16 @@ Ein kleines Autonomie-Experiment: Ein Sprachmodell wird allein auf eine simulier
 - Das Modell wird beim ersten Start einmalig aus dem öffentlichen Modell-Hosting geladen (ca. 350 MB). Danach kann der Browser es lokal zwischenspeichern.
 - Die Seite muss während des Experiments geöffnet bleiben.
 
-## Starten
+## Einmalige Veröffentlichung
 
-1. Öffne die GitHub-Pages-Seite des Repositories oder starte lokal einen kleinen Webserver im Projektordner.
-2. Verwende einen aktuellen Chrome- oder Edge-Browser auf einem Gerät mit WebGPU-Unterstützung.
-3. Klicke auf **Experiment starten** und warte, bis das Modell geladen ist.
-4. Lass den Tab 15 Minuten geöffnet. Die KI trifft etwa alle 18 Sekunden eine neue Entscheidung.
-5. Lies anschließend das Beobachtungsprotokoll.
+1. Öffne **Settings → Pages** in diesem Repository.
+2. Wähle unter **Build and deployment → Source** die Option **GitHub Actions**.
+3. Der Workflow veröffentlicht die Seite bei jedem Push auf `main`.
+4. Die Website ist anschließend unter https://lordlolqdh.github.io/ai-experiments-playground/ erreichbar.
 
-Für lokalen Betrieb zum Beispiel: `python3 -m http.server 8000`, danach `http://localhost:8000` öffnen.
+## Lokal starten
+
+Verwende einen aktuellen Chrome- oder Edge-Browser auf einem Gerät mit WebGPU-Unterstützung. Starte im Projektordner zum Beispiel `python3 -m http.server 8000`, danach `http://localhost:8000` öffnen. Klicke auf **Experiment starten** und warte, bis das Modell geladen ist. Lass den Tab 15 Minuten geöffnet. Die KI trifft etwa alle 18 Sekunden eine neue Entscheidung.
 
 ## Was beobachtet wird
 
