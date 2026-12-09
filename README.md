@@ -7,7 +7,7 @@ Ein kleines Autonomie-Experiment: Ein Sprachmodell wird allein auf eine simulier
 - Die KI läuft lokal im Browser mit [WebLLM](https://github.com/mlc-ai/web-llm).
 - Verwendet wird Qwen2.5-0.5B-Instruct (quantisiert).
 - Kein API-Key, kein Benutzerkonto, kein Backend und keine laufenden Gebühren.
-- Das Modell wird beim ersten Start einmalig aus dem öffentlichen Modell-Hosting geladen (ca. 350 MB). Danach kann der Browser es lokal zwischenspeichern.
+- Das Modell wird beim ersten Start einmalig aus dem öffentlichen Modell-Hosting geladen (ca. 300 MB; benötigt rund 945 MB GPU-Speicher). Danach kann der Browser es lokal zwischenspeichern.
 - Die Seite muss während des Experiments geöffnet bleiben.
 
 ## Einmalige Veröffentlichung
