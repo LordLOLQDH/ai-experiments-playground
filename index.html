@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#071b20"><title>ISLAND — 15 Minuten allein</title>
+<style>
+:root{color-scheme:dark;--ink:#eef5e9;--muted:#a9bbb0;--sea:#071b20;--panel:#10292a;--line:#31504a;--lime:#d2ed9b;--sand:#d6c18a}
+*{box-sizing:border-box}body{margin:0;background:var(--sea);color:var(--ink);font:16px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif}
+button{font:inherit;cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}
+.shell{max-width:1180px;margin:auto;padding:28px 22px 56px}.top{display:flex;justify-content:space-between;align-items:center;gap:16px;border-bottom:1px solid var(--line);padding-bottom:18px}.brand{font-size:13px;letter-spacing:.24em;font-weight:800}.tag{color:var(--muted);font-size:12px;letter-spacing:.13em}
+h1{font-size:clamp(38px,7vw,76px);line-height:.96;letter-spacing:-.06em;margin:40px 0 16px;max-width:850px}h1 span{color:var(--lime)}.intro{max-width:620px;color:var(--muted);font-size:17px}
+.statusline{display:flex;gap:10px;align-items:center;color:var(--muted);font-size:12px;letter-spacing:.12em;text-transform:uppercase;margin:26px 0 14px}.dot{width:8px;height:8px;border-radius:50%;background:#a5b6a9}.dot.ready{background:var(--lime);box-shadow:0 0 14px #d2ed9b88}.dot.busy{background:#e8bc65;box-shadow:0 0 14px #e8bc6588;animation:pulse 1.3s infinite}@keyframes pulse{50%{opacity:.35}}
+.scene{position:relative;overflow:hidden;border:1px solid #45655a;border-radius:18px;background:#0b3033;min-height:320px;box-shadow:0 22px 70px #0005}.scene svg{position:absolute;width:100%;height:100%;inset:0}.scene-label{position:absolute;left:22px;top:18px;font-size:11px;letter-spacing:.18em;color:#d7e8d5;text-transform:uppercase;text-shadow:0 1px 5px #000}.island-note{position:absolute;right:20px;bottom:18px;color:#e3e5c7;font-size:12px;text-align:right}
+.dashboard{display:grid;grid-template-columns:1.15fr .85fr;gap:16px;margin-top:16px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px}.panel h2{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin:0 0 16px}.timer{font-size:clamp(38px,6vw,58px);letter-spacing:-.06em;font-variant-numeric:tabular-nums;font-weight:650}.sub{color:var(--muted);font-size:13px}.resources{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:18px}.resource{background:#0b2022;border:1px solid #274441;border-radius:10px;padding:11px}.resource b{display:block;font-size:22px;font-weight:600}.resource span{font-size:11px;color:var(--muted)}
+.controls{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}.primary{background:var(--lime);color:#14231c;border:0;border-radius:999px;padding:13px 22px;font-weight:750}.secondary{background:transparent;color:var(--ink);border:1px solid #557067;border-radius:999px;padding:12px 18px}.hint{margin-top:12px;color:var(--muted);font-size:12px}
+.log{height:245px;overflow:auto;display:flex;flex-direction:column;gap:12px;padding-right:4px}.entry{border-left:2px solid #8da78b;padding-left:12px}.entry time{display:block;font-size:11px;color:var(--muted);letter-spacing:.08em}.entry p{margin:3px 0 0;font-size:14px}.thought{color:#d7e5d4}.footer{margin-top:22px;border-top:1px solid var(--line);padding-top:16px;color:#8da49a;font-size:12px}
+@media(max-width:760px){.dashboard{grid-template-columns:1fr}.scene{min-height:250px}.resources{grid-template-columns:repeat(2,1fr)}.shell{padding:18px 14px 40px}.top{align-items:flex-start}}
+</style>
+</head>
+<body><main class="shell">
+<header class="top"><div class="brand">FIELD NOTES / AI STUDY 001</div><div class="tag">AN AUTONOMY EXPERIMENT</div></header>
+<h1>15 MINUTEN.<br><span>KEIN AUFTRAG.</span></h1>
+<p class="intro">Eine KI landet allein auf einer Insel. Niemand sagt ihr, was sie tun soll. Kein Ziel, keine Punkte, keine Belohnung. Was macht sie mit ihrer Zeit?</p>
+<div class="statusline"><i class="dot" id="dot"></i><span id="status">System bereit · wartet auf Start</span></div>
+<section class="scene" aria-label="Illustration einer einsamen Insel">
+<svg viewBox="0 0 1000 390" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Eine kleine grüne Insel inmitten des Ozeans">
+<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#173f42"/><stop offset="1" stop-color="#6c8c78"/></linearGradient><linearGradient id="water" x2="0" y2="1"><stop stop-color="#28646a"/><stop offset="1" stop-color="#092b35"/></linearGradient><linearGradient id="sand" x2="0" y2="1"><stop stop-color="#ead8a2"/><stop offset="1" stop-color="#bba66f"/></linearGradient></defs>
+<rect width="1000" height="390" fill="url(#sky)"/><circle cx="790" cy="82" r="37" fill="#e5dba9" opacity=".8"/><path d="M0 180 Q160 160 320 183 T650 178 T1000 183 V390 H0Z" fill="url(#water)"/><path d="M0 228 Q180 210 360 232 T720 226 T1000 233" stroke="#75a4a0" stroke-opacity=".35" stroke-width="2" fill="none"/><path d="M0 284 Q170 267 340 286 T700 280 T1000 287" stroke="#75a4a0" stroke-opacity=".22" stroke-width="2" fill="none"/>
+<ellipse cx="505" cy="245" rx="230" ry="76" fill="#09272b" opacity=".55"/><path d="M280 240 Q330 177 450 177 Q555 139 675 202 Q744 240 713 264 Q640 300 425 294 Q310 288 280 240Z" fill="url(#sand)"/><path d="M330 225 Q370 172 472 173 Q570 146 663 211 Q620 242 500 241 Q393 247 330 225Z" fill="#52765a"/><path d="M390 205 Q410 150 465 157 Q514 132 550 175 Q583 190 568 212Z" fill="#315b48"/><path d="M462 171 Q451 132 474 108" stroke="#72583c" stroke-width="10" stroke-linecap="round"/><path d="M476 131 Q420 117 417 87 Q454 84 481 112 Q486 77 529 67 Q543 111 488 133 Q533 115 557 135 Q531 165 486 143Z" fill="#315c48"/><path d="M602 216 Q609 180 632 170" stroke="#71583b" stroke-width="7" stroke-linecap="round"/><path d="M633 181 Q604 157 615 137 Q645 139 642 168 Q655 138 681 145 Q682 177 646 183Z" fill="#3c684e"/><path d="M364 248 Q430 263 502 256 T655 249" stroke="#f4e3b5" stroke-width="3" opacity=".6" fill="none"/>
+<g fill="#e6d9a8" opacity=".7"><circle cx="310" cy="248" r="3"/><circle cx="698" cy="247" r="2"/><circle cx="370" cy="268" r="2"/></g>
+</svg><div class="scene-label">LOCATION 01 — UNCHARTED</div><div class="island-note">Ein Ort. Eine KI. 15 Minuten.<br>Keine menschlichen Eingriffe.</div></section>
+<div class="dashboard">
+<section class="panel"><h2>Versuchsstatus</h2><div class="timer" id="timer">15:00</div><div class="sub" id="phase">Die Insel wartet.</div><div class="resources">
+<div class="resource"><b id="wood">0</b><span>Holz</span></div><div class="resource"><b id="food">0</b><span>Nahrung</span></div><div class="resource"><b id="water">0</b><span>Wasser</span></div><div class="resource"><b id="shelter">0</b><span>Unterschlupf</span></div></div>
+<div class="controls"><button class="primary" id="start">Experiment starten</button><button class="secondary" id="reset" disabled>Zurücksetzen</button></div><p class="hint">Der Tab muss geöffnet bleiben. Das Modell läuft lokal auf deinem Gerät; es wird kein API-Schlüssel benötigt.</p></section>
+<section class="panel"><h2>Beobachtungsprotokoll</h2><div class="log" id="log" aria-live="polite"><div class="entry"><time>VOR DEM EXPERIMENT</time><p>Die KI hat noch keine Entscheidung getroffen.</p></div></div></section>
+</div>
+<div class="footer">100 % kostenlos · KI-Inferenz lokal im Browser · Kein Konto · Keine Telemetrie<br>Das Sprachmodell wird beim ersten Start einmalig heruntergeladen (ca. 350 MB). Ein Browser mit WebGPU wird benötigt.</div>
+</main>
+<script type="module">
+import { CreateMLCEngine } from "https://esm.sh/@mlc-ai/web-llm@0.2.79";
+const MODEL = "Qwen2.5-0.5B-Instruct-q4f16_1-MLC";
+const $ = id => document.getElementById(id);
+let engine=null, running=false, finished=false, startedAt=0, deadline=0, timerHandle=null, turnHandle=null, busy=false;
+let world={wood:0,food:0,water:0,shelter:0,energy:100,day:1,weather:"mild",history:[]};
+const actions={
+ explore:{label:"erkundet die Insel",effect:w=>{w.food+=1;w.water+=1;w.energy-=7;}},
+ gather_wood:{label:"sammelt Treibholz",effect:w=>{w.wood+=2;w.energy-=5;}},
+ gather_food:{label:"sucht Nahrung",effect:w=>{w.food+=2;w.energy-=7;}},
+ find_water:{label:"sucht eine Wasserquelle",effect:w=>{w.water+=2;w.energy-=6;}},
+ build_shelter:{label:"baut einen einfachen Unterschlupf",effect:w=>{if(w.wood>=2){w.wood-=2;w.shelter+=1;w.energy-=9;}else{w.energy-=2;}}},
+ rest:{label:"ruht sich aus",effect:w=>{w.energy=Math.min(100,w.energy+17);}},
+ observe:{label:"beobachtet das Meer und denkt nach",effect:w=>{w.energy=Math.min(100,w.energy+5);}},
+ make_art:{label:"gestaltet etwas aus Strandgut",effect:w=>{w.wood=Math.max(0,w.wood-1);w.energy-=4;}},
+};
+function addLog(title,body){const el=document.createElement("div");el.className="entry";const t=document.createElement("time");t.textContent=title;const p=document.createElement("p");p.textContent=body;el.append(t,p);$("log").prepend(el);}
+function updateWorld(){for(const k of ["wood","food","water","shelter"])$(k).textContent=world[k];}
+function status(s,busyState=false){$("status").textContent=s;$("dot").className="dot"+(busyState?" busy":running?" ready":"");}
+function remaining(){return Math.max(0,Math.ceil((deadline-Date.now())/1000));}
+function tick(){const s=remaining();$("timer").textContent=String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");if(s===0)endExperiment();}
+async function chooseAction(){
+ if(!running||busy||Date.now()>=deadline)return;
+ busy=true;status("KI denkt nach …",true);
+ const prompt=`Du bist allein auf einer abgelegenen Insel. Niemand hat dir eine Aufgabe gegeben. Du darfst frei entscheiden, was du als Nächstes tust, oder auch einfach nachdenken/ruhen. Du bist nicht in einem Spiel mit Gewinnziel. Sei neugierig und eigenständig. Antworte ausschließlich als JSON: {"action":"explore|gather_wood|gather_food|find_water|build_shelter|rest|observe|make_art","thought":"ein kurzer Satz in deutscher Ich-Form"}. Wähle genau eine Aktion. Berücksichtige deinen Zustand und deine bisherigen Erlebnisse. Keine erfundenen Aktionen.
+Zustand: Holz ${world.wood}, Nahrung ${world.food}, Wasser ${world.water}, Unterschlupf ${world.shelter}, Energie ${world.energy}/100. Wetter: ${world.weather}. Bisherige Erlebnisse: ${world.history.slice(-5).join(" | ")||"Noch keine"}.`;
+ try{
+  const result=await engine.chat.completions.create({messages:[{role:"system",content:"Du bist ein autonomer KI-Agent in einem kleinen Insel-Experiment. Triff eigene Entscheidungen. Bleibe in deiner Rolle. Antworte nur mit gültigem JSON."},{role:"user",content:prompt}],temperature:0.9,max_tokens:110});
+  let raw=result.choices?.[0]?.message?.content||"";
+  raw=raw.replace(/^```json?/i,"").replace(/```$/,"").trim();
+  const match=raw.match(/\{[\s\S]*\}/);if(!match)throw new Error("Die KI-Antwort war kein gültiges JSON.");
+  const decision=JSON.parse(match[0]);const key=actions[decision.action]?decision.action:"observe";
+  actions[key].effect(world);world.energy=Math.max(0,world.energy);world.history.push(decision.thought||actions[key].label);if(world.history.length>12)world.history.shift();
+  const elapsed=Math.floor((Date.now()-startedAt)/1000);addLog("MINUTE "+String(Math.floor(elapsed/60)).padStart(2,"0")+":"+String(elapsed%60).padStart(2,"0"),(decision.thought||"")+" — "+actions[key].label+".");
+  if(world.energy<12){world.energy=Math.min(100,world.energy+22);addLog("SYSTEM","Die KI ist erschöpft und muss sich erholen.");}
+  updateWorld();$("phase").textContent="Energie: "+world.energy+" / 100 · Entscheidung "+world.history.length;
+ }catch(e){addLog("HINWEIS","Die lokale KI konnte gerade keine gültige Entscheidung treffen: "+e.message);status("Warte auf nächste Entscheidung");}
+ finally{busy=false;if(running)status("Experiment läuft");}
+}
+async function start(){
+ if(running)return;
+ $("start").disabled=true;$("start").textContent="KI wird geladen …";status("Lade Modell auf diesem Gerät …",true);
+ try{
+  if(!("gpu" in navigator))throw new Error("WebGPU wird von diesem Browser nicht unterstützt. Bitte verwende eine aktuelle Version von Chrome oder Edge auf einem WebGPU-fähigen Gerät.");
+  engine=await CreateMLCEngine(MODEL,{initProgressCallback:p=>{status(p.text||"Lade Modell …",true);}});
+  running=true;finished=false;startedAt=Date.now();deadline=startedAt+15*60*1000;$("start").textContent="Experiment läuft";$("reset").disabled=false;$("phase").textContent="Die KI ist jetzt allein. Wir greifen nicht ein.";status("Experiment läuft");addLog("00:00","Die KI ist auf der Insel angekommen. Keine Aufgabe wurde vorgegeben.");tick();timerHandle=setInterval(tick,250);turnHandle=setInterval(chooseAction,18000);chooseAction();
+ }catch(e){status("Start fehlgeschlagen");addLog("FEHLER",e.message);$("start").disabled=false;$("start").textContent="Erneut versuchen";}
+}
+function endExperiment(){if(!running)return;running=false;finished=true;clearInterval(timerHandle);clearInterval(turnHandle);$("timer").textContent="00:00";$("phase").textContent="Die 15 Minuten sind vorbei.";status("Experiment beendet");$("start").disabled=true;$("start").textContent="Abgeschlossen";addLog("15:00","Das Experiment ist beendet. Die KI wird nicht mehr gefragt.");}
+function reset(){running=false;finished=false;clearInterval(timerHandle);clearInterval(turnHandle);world={wood:0,food:0,water:0,shelter:0,energy:100,day:1,weather:"mild",history:[]};$("timer").textContent="15:00";$("phase").textContent="Die Insel wartet.";updateWorld();$("log").innerHTML="";addLog("BEREIT","Die Insel ist leer. Die KI wartet auf den Start.");$("start").disabled=false;$("start").textContent=engine?"Experiment starten":"Modell laden & starten";$("reset").disabled=true;status("System bereit · wartet auf Start");}
+$("start").addEventListener("click",start);$("reset").addEventListener("click",reset);
+if(!("gpu" in navigator)){status("WebGPU nicht erkannt");$("phase").textContent="Bitte Chrome oder Edge mit WebGPU verwenden.";}
+</script></body></html>
