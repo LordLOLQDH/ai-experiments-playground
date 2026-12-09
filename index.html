@@ -38,17 +38,26 @@ h1{font-size:clamp(38px,7vw,76px);line-height:.96;letter-spacing:-.06em;margin:4
 <div class="footer">100 % kostenlos · KI-Inferenz lokal im Browser · Kein Konto · Keine Telemetrie<br>Das Sprachmodell wird beim ersten Start einmalig heruntergeladen (ca. 300 MB; benötigt rund 945 MB GPU-Speicher). Ein Browser mit WebGPU wird benötigt.</div>
 </main>
 <script type="module">
-import { CreateMLCEngine } from "https://esm.sh/@mlc-ai/web-llm@0.2.79";
+import { CreateMLCEngine } from "https://esm.sh/@mlc-ai/web-llm@0.2.89";
 const MODEL = "Qwen2.5-0.5B-Instruct-q4f16_1-MLC";
 const $ = id => document.getElementById(id);
 let engine=null, running=false, finished=false, startedAt=0, deadline=0, timerHandle=null, turnHandle=null, busy=false;
-let world={wood:0,food:0,water:0,shelter:0,energy:100,day:1,weather:"mild",history:[]};
+let world={wood:0,food:0,water:0,shelter:0,energy:100,day:1,weather:"mild",history:[],inventory:{coconut:0,stone:0,fiber:0},objects:{palm:"intact",log:"available",spring:"unbekannt",fire:"unentzündet"},discoveries:[]};
 const actions={
- explore:{label:"erkundet die Insel",effect:w=>{w.food+=1;w.water+=1;w.energy-=7;}},
+ explore:{label:"erkundet die Insel und sucht nach interessanten Dingen",effect:w=>{w.energy-=7;if(w.objects.spring==="unbekannt"){w.objects.spring="entdeckt";w.discoveries.push("eine kleine Süßwasserquelle");}else{w.food+=1;}}},
+ inspect_palm:{label:"untersucht die Palme",effect:w=>{w.energy-=2;w.discoveries.push("Die Palme trägt essbare Kokosnüsse.");}},
+ collect_coconut:{label:"klettert auf die Palme und pflückt Kokosnüsse",effect:w=>{if(w.objects.palm==="intact"&&w.energy>15){w.inventory.coconut+=2;w.food+=2;w.energy-=10;}else{w.energy-=2;}}},
+ pick_up_stone:{label:"hebt einen scharfkantigen Stein auf",effect:w=>{w.inventory.stone+=1;w.energy-=2;}},
+ collect_fiber:{label:"zieht Pflanzenfasern aus trockenen Blättern",effect:w=>{w.inventory.fiber+=2;w.energy-=4;}},
+ inspect_spring:{label:"untersucht die Wasserquelle",effect:w=>{if(w.objects.spring==="entdeckt"){w.discoveries.push("Das Wasser der Quelle sieht klar aus.");w.water+=1;}else{w.energy-=1;}}},
+ drink_water:{label:"trinkt an der Süßwasserquelle",effect:w=>{if(w.objects.spring==="entdeckt"){w.water+=1;w.energy=Math.min(100,w.energy+8);}else{w.energy-=2;}}},
  gather_wood:{label:"sammelt Treibholz",effect:w=>{w.wood+=2;w.energy-=5;}},
- gather_food:{label:"sucht Nahrung",effect:w=>{w.food+=2;w.energy-=7;}},
- find_water:{label:"sucht eine Wasserquelle",effect:w=>{w.water+=2;w.energy-=6;}},
- build_shelter:{label:"baut einen einfachen Unterschlupf",effect:w=>{if(w.wood>=2){w.wood-=2;w.shelter+=1;w.energy-=9;}else{w.energy-=2;}}},
+ push_log:{label:"rollt einen schweren Baumstamm an einen besseren Platz",effect:w=>{if(w.objects.log==="available"){w.objects.log="bewegt";w.wood+=2;w.energy-=8;}else{w.energy-=2;}}},
+ gather_food:{label:"sucht essbare Pflanzen",effect:w=>{w.food+=2;w.energy-=7;}},
+ find_water:{label:"sucht nach Wasser",effect:w=>{if(w.objects.spring==="unbekannt"){w.objects.spring="entdeckt";w.water+=1;}else{w.water+=1;}w.energy-=5;}},
+ build_fire:{label:"legt aus Steinen und Holz eine Feuerstelle an",effect:w=>{if(w.wood>=2&&w.inventory.stone>=2){w.wood-=2;w.inventory.stone-=2;w.objects.fire="bereit";w.energy-=8;}else{w.energy-=2;}}},
+ light_fire:{label:"versucht, die Feuerstelle zu entzünden",effect:w=>{if(w.objects.fire==="bereit"&&w.inventory.fiber>0){w.inventory.fiber-=1;w.objects.fire="brennt";w.energy-=5;}else{w.energy-=3;}}},
+ build_shelter:{label:"baut einen einfachen Unterschlupf",effect:w=>{if(w.wood>=2&&w.inventory.fiber>=1){w.wood-=2;w.inventory.fiber-=1;w.shelter+=1;w.energy-=9;}else{w.energy-=2;}}},
  rest:{label:"ruht sich aus",effect:w=>{w.energy=Math.min(100,w.energy+17);}},
  observe:{label:"beobachtet das Meer und denkt nach",effect:w=>{w.energy=Math.min(100,w.energy+5);}},
  make_art:{label:"gestaltet etwas aus Strandgut",effect:w=>{w.wood=Math.max(0,w.wood-1);w.energy-=4;}},
@@ -61,8 +70,8 @@ function tick(){const s=remaining();$("timer").textContent=String(Math.floor(s/6
 async function chooseAction(){
  if(!running||busy||Date.now()>=deadline)return;
  busy=true;status("KI denkt nach …",true);
- const prompt=`Du bist allein auf einer abgelegenen Insel. Niemand hat dir eine Aufgabe gegeben. Du darfst frei entscheiden, was du als Nächstes tust, oder auch einfach nachdenken/ruhen. Du bist nicht in einem Spiel mit Gewinnziel. Sei neugierig und eigenständig. Antworte ausschließlich als JSON: {"action":"explore|gather_wood|gather_food|find_water|build_shelter|rest|observe|make_art","thought":"ein kurzer Satz in deutscher Ich-Form"}. Wähle genau eine Aktion. Berücksichtige deinen Zustand und deine bisherigen Erlebnisse. Keine erfundenen Aktionen.
-Zustand: Holz ${world.wood}, Nahrung ${world.food}, Wasser ${world.water}, Unterschlupf ${world.shelter}, Energie ${world.energy}/100. Wetter: ${world.weather}. Bisherige Erlebnisse: ${world.history.slice(-5).join(" | ")||"Noch keine"}.`;
+ const prompt=`Du bist allein auf einer abgelegenen Insel. Niemand hat dir eine Aufgabe gegeben. Du darfst frei entscheiden, was du als Nächstes tust, oder auch einfach nachdenken/ruhen. Du bist nicht in einem Spiel mit Gewinnziel. Sei neugierig und eigenständig. Antworte ausschließlich als JSON: {"action":"explore|inspect_palm|collect_coconut|pick_up_stone|collect_fiber|inspect_spring|drink_water|gather_wood|push_log|gather_food|find_water|build_fire|light_fire|build_shelter|rest|observe|make_art","thought":"ein kurzer Satz in deutscher Ich-Form"}. Wähle genau eine Aktion. Berücksichtige deinen Zustand und deine bisherigen Erlebnisse. Keine erfundenen Aktionen.
+Zustand: Holz ${world.wood}, Nahrung ${world.food}, Wasser ${world.water}, Unterschlupf ${world.shelter}, Energie ${world.energy}/100. Inventar: Kokosnüsse ${world.inventory.coconut}, Steine ${world.inventory.stone}, Fasern ${world.inventory.fiber}. Dinge auf der Insel: Palme ${world.objects.palm}, Baumstamm ${world.objects.log}, Quelle ${world.objects.spring}, Feuerstelle ${world.objects.fire}. Entdeckungen: ${world.discoveries.slice(-5).join(", ")||"keine"}. Wetter: ${world.weather}. Bisherige Erlebnisse: ${world.history.slice(-5).join(" | ")||"Noch keine"}.`;
  try{
   const result=await engine.chat.completions.create({messages:[{role:"system",content:"Du bist ein autonomer KI-Agent in einem kleinen Insel-Experiment. Triff eigene Entscheidungen. Bleibe in deiner Rolle. Antworte nur mit gültigem JSON."},{role:"user",content:prompt}],temperature:0.9,max_tokens:110});
   let raw=result.choices?.[0]?.message?.content||"";
@@ -81,9 +90,10 @@ async function start(){
  $("start").disabled=true;$("start").textContent="KI wird geladen …";status("Lade Modell auf diesem Gerät …",true);
  try{
   if(!("gpu" in navigator))throw new Error("WebGPU wird von diesem Browser nicht unterstützt. Bitte verwende eine aktuelle Version von Chrome oder Edge auf einem WebGPU-fähigen Gerät.");
+  const adapter=await navigator.gpu.requestAdapter();if(!adapter)throw new Error("Es wurde kein kompatibler Grafikadapter gefunden.");
   engine=await CreateMLCEngine(MODEL,{initProgressCallback:p=>{status(p.text||"Lade Modell …",true);}});
   running=true;finished=false;startedAt=Date.now();deadline=startedAt+15*60*1000;$("start").textContent="Experiment läuft";$("reset").disabled=false;$("phase").textContent="Die KI ist jetzt allein. Wir greifen nicht ein.";status("Experiment läuft");addLog("00:00","Die KI ist auf der Insel angekommen. Keine Aufgabe wurde vorgegeben.");tick();timerHandle=setInterval(tick,250);turnHandle=setInterval(chooseAction,18000);chooseAction();
- }catch(e){status("Start fehlgeschlagen");addLog("FEHLER",e.message);$("start").disabled=false;$("start").textContent="Erneut versuchen";}
+ }catch(e){status("Start fehlgeschlagen");let msg=e.message||String(e);if(msg.includes("maxComputeWorkgroupStorageSize"))msg="Dein Browser/Grafiktreiber erlaubt nur 16.384 Byte GPU-Arbeitsspeicher pro Rechenschritt; diese WebLLM-Version verlangt 32.768 Byte. Das Modell kann deshalb hier nicht starten. Versuche es mit aktuellem Chrome oder Edge. Die WebLLM-Bibliothek wurde aktualisiert; falls der Fehler bleibt, braucht es einen anderen KI-Laufzeitweg.";addLog("FEHLER",msg);$("start").disabled=false;$("start").textContent="Erneut versuchen";}
 }
 function endExperiment(){if(!running)return;running=false;finished=true;clearInterval(timerHandle);clearInterval(turnHandle);$("timer").textContent="00:00";$("phase").textContent="Die 15 Minuten sind vorbei.";status("Experiment beendet");$("start").disabled=true;$("start").textContent="Abgeschlossen";addLog("15:00","Das Experiment ist beendet. Die KI wird nicht mehr gefragt.");}
 function reset(){running=false;finished=false;clearInterval(timerHandle);clearInterval(turnHandle);world={wood:0,food:0,water:0,shelter:0,energy:100,day:1,weather:"mild",history:[]};$("timer").textContent="15:00";$("phase").textContent="Die Insel wartet.";updateWorld();$("log").innerHTML="";addLog("BEREIT","Die Insel ist leer. Die KI wartet auf den Start.");$("start").disabled=false;$("start").textContent=engine?"Experiment starten":"Modell laden & starten";$("reset").disabled=true;status("System bereit · wartet auf Start");}
