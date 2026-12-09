@@ -32,16 +32,16 @@ h1{font-size:clamp(38px,7vw,76px);line-height:.96;letter-spacing:-.06em;margin:4
 <div class="dashboard">
 <section class="panel"><h2>Versuchsstatus</h2><div class="timer" id="timer">15:00</div><div class="sub" id="phase">Die Insel wartet.</div><div class="resources">
 <div class="resource"><b id="wood">0</b><span>Holz</span></div><div class="resource"><b id="food">0</b><span>Nahrung</span></div><div class="resource"><b id="water">0</b><span>Wasser</span></div><div class="resource"><b id="shelter">0</b><span>Unterschlupf</span></div></div>
-<div class="controls"><button class="primary" id="start">Experiment starten</button><button class="secondary" id="reset" disabled>Zurücksetzen</button></div><p class="hint">Der Tab muss geöffnet bleiben. Das Modell läuft lokal auf deinem Gerät; es wird kein API-Schlüssel benötigt.</p></section>
+<div class="controls"><button class="primary" id="start">Experiment starten</button><button class="secondary" id="reset" disabled>Zurücksetzen</button></div><p class="hint">Der Tab muss geöffnet bleiben. Die KI läuft lokal auf deinem Prozessor (WebAssembly), nicht auf der problematischen GPU. Kein API-Schlüssel nötig.</p></section>
 <section class="panel"><h2>Beobachtungsprotokoll</h2><div class="log" id="log" aria-live="polite"><div class="entry"><time>VOR DEM EXPERIMENT</time><p>Die KI hat noch keine Entscheidung getroffen.</p></div></div></section>
 </div>
-<div class="footer">100 % kostenlos · KI-Inferenz lokal im Browser · Kein Konto · Keine Telemetrie<br>Das Sprachmodell wird beim ersten Start einmalig heruntergeladen (ca. 300 MB; benötigt rund 945 MB GPU-Speicher). Ein Browser mit WebGPU wird benötigt.</div>
+<div class="footer">100 % kostenlos · KI-Inferenz lokal im Browser auf der CPU (WebAssembly) · Kein Konto · Keine Telemetrie<br>Beim ersten Start wird das quantisierte Sprachmodell heruntergeladen (mehrere hundert MB, je nach Cache). Danach bleibt es im Browser-Cache. Kein WebGPU erforderlich.</div>
 </main>
 <script type="module">
-import { CreateMLCEngine } from "https://esm.sh/@mlc-ai/web-llm@0.2.89";
-const MODEL = "Qwen2.5-0.5B-Instruct-q4f16_1-MLC";
+import { pipeline } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2";
+const MODEL = "onnx-community/Qwen2.5-0.5B-Instruct";
 const $ = id => document.getElementById(id);
-let engine=null, running=false, finished=false, startedAt=0, deadline=0, timerHandle=null, turnHandle=null, busy=false;
+let generator=null, running=false, finished=false, startedAt=0, deadline=0, timerHandle=null, turnHandle=null, busy=false;
 let world={wood:0,food:0,water:0,shelter:0,energy:100,day:1,weather:"mild",history:[],inventory:{coconut:0,stone:0,fiber:0},objects:{palm:"intact",log:"available",spring:"unbekannt",fire:"unentzündet"},discoveries:[]};
 const actions={
  explore:{label:"erkundet die Insel und sucht nach interessanten Dingen",effect:w=>{w.energy-=7;if(w.objects.spring==="unbekannt"){w.objects.spring="entdeckt";w.discoveries.push("eine kleine Süßwasserquelle");}else{w.food+=1;}}},
@@ -73,8 +73,9 @@ async function chooseAction(){
  const prompt=`Du bist allein auf einer abgelegenen Insel. Niemand hat dir eine Aufgabe gegeben. Du darfst frei entscheiden, was du als Nächstes tust, oder auch einfach nachdenken/ruhen. Du bist nicht in einem Spiel mit Gewinnziel. Sei neugierig und eigenständig. Antworte ausschließlich als JSON: {"action":"explore|inspect_palm|collect_coconut|pick_up_stone|collect_fiber|inspect_spring|drink_water|gather_wood|push_log|gather_food|find_water|build_fire|light_fire|build_shelter|rest|observe|make_art","thought":"ein kurzer Satz in deutscher Ich-Form"}. Wähle genau eine Aktion. Berücksichtige deinen Zustand und deine bisherigen Erlebnisse. Keine erfundenen Aktionen.
 Zustand: Holz ${world.wood}, Nahrung ${world.food}, Wasser ${world.water}, Unterschlupf ${world.shelter}, Energie ${world.energy}/100. Inventar: Kokosnüsse ${world.inventory.coconut}, Steine ${world.inventory.stone}, Fasern ${world.inventory.fiber}. Dinge auf der Insel: Palme ${world.objects.palm}, Baumstamm ${world.objects.log}, Quelle ${world.objects.spring}, Feuerstelle ${world.objects.fire}. Entdeckungen: ${world.discoveries.slice(-5).join(", ")||"keine"}. Wetter: ${world.weather}. Bisherige Erlebnisse: ${world.history.slice(-5).join(" | ")||"Noch keine"}.`;
  try{
-  const result=await engine.chat.completions.create({messages:[{role:"system",content:"Du bist ein autonomer KI-Agent in einem kleinen Insel-Experiment. Triff eigene Entscheidungen. Bleibe in deiner Rolle. Antworte nur mit gültigem JSON."},{role:"user",content:prompt}],temperature:0.9,max_tokens:110});
-  let raw=result.choices?.[0]?.message?.content||"";
+  const chatPrompt="<|im_start|>system\nDu bist ein autonomer KI-Agent in einem kleinen Insel-Experiment. Triff eigene Entscheidungen. Bleibe in deiner Rolle. Antworte nur mit gültigem JSON.<|im_end|>\n<|im_start|>user\n"+prompt+"<|im_end|>\n<|im_start|>assistant\n";
+  const generated=await generator(chatPrompt,{max_new_tokens:110,do_sample:true,temperature:0.9,return_full_text:false});
+  let raw=generated?.[0]?.generated_text||"";
   raw=raw.replace(/^```json?/i,"").replace(/```$/,"").trim();
   const match=raw.match(/\{[\s\S]*\}/);if(!match)throw new Error("Die KI-Antwort war kein gültiges JSON.");
   const decision=JSON.parse(match[0]);const key=actions[decision.action]?decision.action:"observe";
@@ -89,14 +90,12 @@ async function start(){
  if(running)return;
  $("start").disabled=true;$("start").textContent="KI wird geladen …";status("Lade Modell auf diesem Gerät …",true);
  try{
-  if(!("gpu" in navigator))throw new Error("WebGPU wird von diesem Browser nicht unterstützt. Bitte verwende eine aktuelle Version von Chrome oder Edge auf einem WebGPU-fähigen Gerät.");
-  const adapter=await navigator.gpu.requestAdapter();if(!adapter)throw new Error("Es wurde kein kompatibler Grafikadapter gefunden.");
-  engine=await CreateMLCEngine(MODEL,{initProgressCallback:p=>{status(p.text||"Lade Modell …",true);}});
+  generator=await pipeline("text-generation",MODEL,{dtype:"q4",progress_callback:p=>{const label=p.status==="progress"&&p.file?("Lade "+p.file+" …"):p.status==="initiate"?"Bereite CPU-Modell vor …":p.status==="done"?"Datei geladen":p.status||"Lade Modell …";status(label,true);}});
   running=true;finished=false;startedAt=Date.now();deadline=startedAt+15*60*1000;$("start").textContent="Experiment läuft";$("reset").disabled=false;$("phase").textContent="Die KI ist jetzt allein. Wir greifen nicht ein.";status("Experiment läuft");addLog("00:00","Die KI ist auf der Insel angekommen. Keine Aufgabe wurde vorgegeben.");tick();timerHandle=setInterval(tick,250);turnHandle=setInterval(chooseAction,18000);chooseAction();
- }catch(e){status("Start fehlgeschlagen");let msg=e.message||String(e);if(msg.includes("maxComputeWorkgroupStorageSize"))msg="Dein Browser/Grafiktreiber erlaubt nur 16.384 Byte GPU-Arbeitsspeicher pro Rechenschritt; diese WebLLM-Version verlangt 32.768 Byte. Das Modell kann deshalb hier nicht starten. Versuche es mit aktuellem Chrome oder Edge. Die WebLLM-Bibliothek wurde aktualisiert; falls der Fehler bleibt, braucht es einen anderen KI-Laufzeitweg.";addLog("FEHLER",msg);$("start").disabled=false;$("start").textContent="Erneut versuchen";}
+ }catch(e){status("Start fehlgeschlagen");let msg=e.message||String(e);if(msg.includes("fetch"))msg="Das KI-Modell konnte nicht heruntergeladen werden. Prüfe deine Internetverbindung und versuche es erneut. Beim ersten Start ist ein größerer Download nötig.";addLog("FEHLER",msg);$("start").disabled=false;$("start").textContent="Erneut versuchen";}
 }
 function endExperiment(){if(!running)return;running=false;finished=true;clearInterval(timerHandle);clearInterval(turnHandle);$("timer").textContent="00:00";$("phase").textContent="Die 15 Minuten sind vorbei.";status("Experiment beendet");$("start").disabled=true;$("start").textContent="Abgeschlossen";addLog("15:00","Das Experiment ist beendet. Die KI wird nicht mehr gefragt.");}
-function reset(){running=false;finished=false;clearInterval(timerHandle);clearInterval(turnHandle);world={wood:0,food:0,water:0,shelter:0,energy:100,day:1,weather:"mild",history:[]};$("timer").textContent="15:00";$("phase").textContent="Die Insel wartet.";updateWorld();$("log").innerHTML="";addLog("BEREIT","Die Insel ist leer. Die KI wartet auf den Start.");$("start").disabled=false;$("start").textContent=engine?"Experiment starten":"Modell laden & starten";$("reset").disabled=true;status("System bereit · wartet auf Start");}
+function reset(){running=false;finished=false;clearInterval(timerHandle);clearInterval(turnHandle);world={wood:0,food:0,water:0,shelter:0,energy:100,day:1,weather:"mild",history:[],inventory:{coconut:0,stone:0,fiber:0},objects:{palm:"intact",log:"available",spring:"unbekannt",fire:"unentzündet"},discoveries:[]};$("timer").textContent="15:00";$("phase").textContent="Die Insel wartet.";updateWorld();$("log").innerHTML="";addLog("BEREIT","Die Insel ist leer. Die KI wartet auf den Start.");$("start").disabled=false;$("start").textContent=generator?"Experiment starten":"Modell laden & starten";$("reset").disabled=true;status("System bereit · wartet auf Start");}
 $("start").addEventListener("click",start);$("reset").addEventListener("click",reset);
-if(!("gpu" in navigator)){status("WebGPU nicht erkannt");$("phase").textContent="Bitte Chrome oder Edge mit WebGPU verwenden.";}
+status("System bereit · CPU-Modus verfügbar");
 </script></body></html>
